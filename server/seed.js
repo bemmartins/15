@@ -1,6 +1,6 @@
 // npm run seed — apaga e recria o banco com dados fictícios de demonstração.
 const bcrypt = require('bcryptjs');
-const { db, criarTabelas } = require('./db');
+const { db, criarTabelas, numerarMatriculas } = require('./db');
 const { hoje, addDias, addMeses, competenciaAtual, isoLocal } = require('./utils');
 const rules = require('./rules');
 
@@ -17,6 +17,17 @@ function embaralhar(lista) {
   const l = [...lista];
   for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(aleatorio() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
   return l;
+}
+
+// CPF fictício, mas com dígitos verificadores válidos.
+function gerarCpf() {
+  const n = Array.from({ length: 9 }, () => Math.floor(aleatorio() * 10));
+  for (const t of [9, 10]) {
+    let soma = 0;
+    for (let i = 0; i < t; i++) soma += n[i] * (t + 1 - i);
+    n.push(((soma * 10) % 11) % 10);
+  }
+  return n.join('');
 }
 
 console.log('🩰 Recriando o banco da Sala de Dança Bella...');
@@ -54,11 +65,11 @@ db.transaction(() => {
   seguinte.run(T.inter, T.inf2);
 
   // 4) Responsáveis (o primeiro é o login de teste do app)
-  const insResp = db.prepare('INSERT INTO responsaveis (nome, telefone, email, codigo_hash) VALUES (?, ?, ?, ?)');
-  const resp = (nome, tel, email, codigo) =>
-    insResp.run(nome, tel, email, bcrypt.hashSync(codigo || rules.gerarCodigoAcesso(), 8)).lastInsertRowid;
+  const insResp = db.prepare('INSERT INTO responsaveis (nome, cpf, telefone, email, codigo_hash) VALUES (?, ?, ?, ?, ?)');
+  const resp = (nome, tel, email, codigo, cpf) =>
+    insResp.run(nome, cpf || gerarCpf(), tel, email, bcrypt.hashSync(codigo || rules.gerarCodigoAcesso(), 8)).lastInsertRowid;
 
-  const juliana = resp('Juliana Pereira Gomes', '11987654321', 'juliana.gomes@exemplo.com', '123456');
+  const juliana = resp('Juliana Pereira Gomes', '11987654321', 'juliana.gomes@exemplo.com', '123456', '52998224725');
 
   // 5) Alunas
   // meses = há quantos meses está na turma atual; freq = presença desejada; nota = última avaliação (null = sem avaliação)
@@ -89,8 +100,8 @@ db.transaction(() => {
   ];
 
   const insAluna = db.prepare(`
-    INSERT INTO alunas (nome, data_nascimento, responsavel_id, turma_id, status, data_matricula, data_entrada_turma)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`);
+    INSERT INTO alunas (nome, data_nascimento, cpf, responsavel_id, turma_id, status, data_matricula, data_entrada_turma)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
   const insHist = db.prepare('INSERT INTO historico_turmas (aluna_id, turma_id, data_inicio, data_fim, motivo) VALUES (?, ?, ?, ?, ?)');
 
   for (const a of ALUNAS) {
@@ -99,7 +110,8 @@ db.transaction(() => {
     const nascimento = addDias(addMeses(HOJE, -12 * a.idade), -Math.floor(aleatorio() * 300) - 20);
     const entrada = addDias(addMeses(HOJE, -a.meses), -Math.floor(aleatorio() * 10));
     const matricula = a.antes ? addMeses(entrada, -9) : entrada;
-    a.id = insAluna.run(a.nome, nascimento, responsavelId, T[a.turma], a.trancada ? 'trancada' : 'ativa', matricula, entrada).lastInsertRowid;
+    const cpfAluna = a.idade >= 8 ? gerarCpf() : null; // as maiores já têm CPF
+    a.id = insAluna.run(a.nome, nascimento, cpfAluna, responsavelId, T[a.turma], a.trancada ? 'trancada' : 'ativa', matricula, entrada).lastInsertRowid;
     a.responsavel_id = responsavelId;
     a.entrada = entrada;
     if (a.antes) {
@@ -109,6 +121,8 @@ db.transaction(() => {
       insHist.run(a.id, T[a.turma], matricula, a.trancada ? addDias(HOJE, -20) : null, 'matricula');
     }
   }
+
+  numerarMatriculas();
 
   // 6) Aulas e chamadas dos últimos 3 meses (até ontem; a chamada de hoje fica para você testar)
   const inicio = addMeses(HOJE, -3);
@@ -212,6 +226,6 @@ console.log(`
 Logins de teste:
   Escola ........ admin@bella.com / bella123
   Professora .... luana@bella.com / bella123  (também carla@bella.com)
-  App dos pais .. telefone (11) 98765-4321 / código 123456  (Juliana, mãe da Alice e da Cecília)
+  App dos pais .. telefone (11) 98765-4321 / código 123456  (Juliana, CPF 529.982.247-25, mãe da Alice e da Cecília)
 Data de referência: ${isoLocal(new Date()).split('-').reverse().join('/')}
 `);

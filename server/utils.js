@@ -125,6 +125,33 @@ function email(valor, campo = 'E-mail', { obrigatorio = false } = {}) {
   return v || null;
 }
 
+// CPF: guarda só os 11 dígitos e confere os dígitos verificadores.
+function cpfValido(c) {
+  if (!/^\d{11}$/.test(c) || /^(\d)\1{10}$/.test(c)) return false;
+  for (const t of [9, 10]) {
+    let soma = 0;
+    for (let i = 0; i < t; i++) soma += Number(c[i]) * (t + 1 - i);
+    const dv = ((soma * 10) % 11) % 10;
+    if (dv !== Number(c[t])) return false;
+  }
+  return true;
+}
+
+function cpf(valor, campo = 'CPF', { obrigatorio = true } = {}) {
+  const c = String(valor || '').replace(/\D/g, '');
+  if (!c) {
+    if (obrigatorio) throw erro(`Preencha o campo "${campo}".`);
+    return null;
+  }
+  if (!cpfValido(c)) throw erro(`O ${campo} informado não é válido. Confira os números.`);
+  return c;
+}
+
+function formatarCpf(c) {
+  if (!c || c.length !== 11) return c || '';
+  return `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}`;
+}
+
 function formatarTelefone(t) {
   if (!t) return '';
   if (t.length === 11) return `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}`;
@@ -135,6 +162,6 @@ function formatarTelefone(t) {
 module.exports = {
   ErroAmigavel, erro,
   hoje, competenciaAtual, isoLocal, parseISO, addDias, addMeses, dataValida, competenciaValida,
-  formatarData, formatarReais, nomeCompetencia, idade, formatarTelefone,
-  validar: { texto, inteiro, reaisParaCentavos, data, telefone, email },
+  formatarData, formatarReais, nomeCompetencia, idade, formatarTelefone, formatarCpf, cpfValido,
+  validar: { texto, inteiro, reaisParaCentavos, data, telefone, email, cpf },
 };

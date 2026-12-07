@@ -71,9 +71,15 @@ No plano gratuito, o serviço "dorme" depois de 15 minutos sem uso. A primeira a
 | Escola (acesso total) | `/escola` | `admin@bella.com` | `bella123` |
 | Professora Luana (Baby Class, Infantil I, Jazz Kids) | `/escola` | `luana@bella.com` | `bella123` |
 | Professora Carla (Infantil II, Intermediário) | `/escola` | `carla@bella.com` | `bella123` |
-| Responsável Juliana (mãe da Alice e da Cecília) | `/app` | telefone `(11) 98765-4321` | código `123456` |
+| Responsável Juliana (mãe da Alice e da Cecília, CPF 529.982.247-25) | `/app` | telefone `(11) 98765-4321` | código `123456` |
 
 Os outros responsáveis do seed têm códigos aleatórios. Para entrar com um deles, abra a ficha da aluna no sistema da escola e clique em **Gerar novo código do app**.
+
+### Matrícula, CPF e número de matrícula
+
+- Toda aluna recebe um **número de matrícula único** (ex.: `2026-0014`), que aparece na ficha, na lista e na busca.
+- O **CPF do responsável é obrigatório** e o **da aluna é opcional**. O sistema confere se o CPF é válido e não deixa cadastrar o mesmo CPF duas vezes.
+- Ao digitar o CPF de um responsável já cadastrado, o sistema encontra o responsável e vincula a nova filha a ele (irmãs).
 
 ### O que vem no seed
 

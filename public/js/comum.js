@@ -84,6 +84,11 @@ export function telefoneMascara(valor) {
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }
 
+export function cpfMascara(valor) {
+  const d = String(valor).replace(/\D/g, '').slice(0, 11);
+  return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1-$2');
+}
+
 export const SITUACAO = {
   paga: { rotulo: 'Paga', classe: 'selo-paga' },
   aberta: { rotulo: 'Em aberto', classe: 'selo-aberta' },

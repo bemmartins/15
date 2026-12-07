@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { esc, data, reais, pct, seloSituacao, dataHora, esqueletos, modal, confirmar, lerForm, toast, telefoneMascara, classeFrequencia } from '/js/comum.js';
+import { esc, data, reais, pct, seloSituacao, dataHora, esqueletos, modal, confirmar, lerForm, toast, telefoneMascara, cpfMascara, classeFrequencia } from '/js/comum.js';
 
 export async function render(main, [id]) {
   if (id) return renderFicha(main, Number(id));
@@ -16,7 +16,7 @@ async function renderLista(main) {
       <a class="btn" href="#/matricula">Nova matrícula</a>
     </div>
     <div class="filtros">
-      <input class="busca" type="search" id="f-busca" placeholder="Buscar por aluna, responsável ou telefone" aria-label="Buscar" value="${esc(filtro.busca || '')}">
+      <input class="busca" type="search" id="f-busca" placeholder="Buscar por nome, nº de matrícula, CPF ou telefone" aria-label="Buscar" value="${esc(filtro.busca || '')}">
       <select id="f-turma" aria-label="Filtrar por turma">
         <option value="">Todas as turmas</option>
         ${turmas.map((t) => `<option value="${t.id}" ${String(filtro.turma) === String(t.id) ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}
@@ -51,7 +51,7 @@ async function renderLista(main) {
       <thead><tr><th>Aluna</th><th>Turma</th><th>Responsável</th><th class="num">Frequência</th><th>Situação</th></tr></thead>
       <tbody>${lista.map((a) => `
         <tr class="clicavel" data-id="${a.id}" tabindex="0">
-          <td><div class="nome-celula">${esc(a.nome)}</div><div class="sub-celula">${a.idade} anos</div></td>
+          <td><div class="nome-celula">${esc(a.nome)}</div><div class="sub-celula">Nº ${esc(a.numero_matricula)} · ${a.idade} anos</div></td>
           <td data-r="Turma">${esc(a.turma || '—')}</td>
           <td data-r="Responsável">${esc(a.responsavel)}<div class="sub-celula">${esc(a.telefone_formatado)}</div></td>
           <td class="num" data-r="Frequência"><span class="${classeFrequencia(a.frequencia) === 'baixa' ? 'selo selo-perigo' : ''}">${pct(a.frequencia)}</span></td>
@@ -89,7 +89,7 @@ async function renderFicha(main, id) {
         <div class="avatar" aria-hidden="true">${esc(iniciais)}</div>
         <div>
           <h1>${esc(a.nome)}</h1>
-          <p class="suave">${a.idade} anos · ${esc(f.turma?.nome || 'sem turma')} ${a.status === 'trancada' ? '· <span class="selo selo-neutro">Matrícula trancada</span>' : ''}</p>
+          <p class="suave">Matrícula nº <strong>${esc(a.numero_matricula)}</strong> · ${a.idade} anos · ${esc(f.turma?.nome || 'sem turma')} ${a.status === 'trancada' ? '· <span class="selo selo-neutro">Matrícula trancada</span>' : ''}</p>
         </div>
       </div>
       <div class="acoes">
@@ -102,6 +102,8 @@ async function renderFicha(main, id) {
       <section class="card">
         <h2 style="margin-bottom:14px">Dados da aluna</h2>
         <div class="dados">
+          <div class="dado"><p class="rotulo">Nº de matrícula</p><div class="v">${esc(a.numero_matricula)}</div></div>
+          <div class="dado"><p class="rotulo">CPF</p><div class="v">${esc(a.cpf_formatado || '—')}</div></div>
           <div class="dado"><p class="rotulo">Nascimento</p><div class="v">${data(a.data_nascimento)}</div></div>
           <div class="dado"><p class="rotulo">Matrícula</p><div class="v">${data(a.data_matricula)}</div></div>
           <div class="dado"><p class="rotulo">Turma</p><div class="v">${esc(f.turma?.nome || '—')}</div></div>
@@ -116,6 +118,7 @@ async function renderFicha(main, id) {
         <h2 style="margin-bottom:14px">Responsável</h2>
         <div class="dados">
           <div class="dado"><p class="rotulo">Nome</p><div class="v">${esc(f.responsavel.nome)}</div></div>
+          <div class="dado"><p class="rotulo">CPF</p><div class="v">${esc(f.responsavel.cpf_formatado || '—')}</div></div>
           <div class="dado"><p class="rotulo">Telefone</p><div class="v">${esc(f.responsavel.telefone_formatado)}</div></div>
           <div class="dado"><p class="rotulo">E-mail</p><div class="v">${esc(f.responsavel.email || '—')}</div></div>
           <div class="dado"><p class="rotulo">Irmãs</p><div class="v">${f.irmas.length ? f.irmas.map((i) => `<a href="#/alunas/${i.id}">${esc(i.nome.split(' ')[0])}</a>`).join(', ') : '—'}</div></div>
@@ -198,26 +201,33 @@ async function editar(f, aoSalvar) {
     corpo: `<form id="form-editar" novalidate>
       <div class="campo"><label for="e-nome">Nome da aluna</label><input id="e-nome" name="nome" value="${esc(a.nome)}" required></div>
       <div class="grade-form">
+        <div class="campo"><label for="e-cpf">CPF da aluna <span class="fraco">(opcional)</span></label><input id="e-cpf" name="cpf" inputmode="numeric" value="${esc(a.cpf_formatado || '')}"></div>
         <div class="campo"><label for="e-nasc">Data de nascimento</label><input id="e-nasc" name="data_nascimento" type="date" value="${esc(a.data_nascimento)}" required></div>
         <div class="campo"><label for="e-turma">Turma</label><select id="e-turma" name="turma_id">${turmas.map((t) => `<option value="${t.id}" ${t.id === a.turma_id ? 'selected' : ''}>${esc(t.nome)} (${t.ocupadas}/${t.vagas})</option>`).join('')}</select>
           <div class="dica">Para subir de turma por evolução, use o botão Promover.</div></div>
       </div>
       <div class="campo"><label for="e-obs">Observações</label><textarea id="e-obs" name="observacoes" placeholder="Ex.: alergias, autorizações…">${esc(a.observacoes || '')}</textarea></div>
       <h3 style="margin:8px 0 12px">Responsável</h3>
-      <div class="campo"><label for="e-rnome">Nome</label><input id="e-rnome" name="r_nome" value="${esc(f.responsavel.nome)}" required></div>
+      <div class="grade-form">
+        <div class="campo"><label for="e-rnome">Nome</label><input id="e-rnome" name="r_nome" value="${esc(f.responsavel.nome)}" required></div>
+        <div class="campo"><label for="e-rcpf">CPF</label><input id="e-rcpf" name="r_cpf" inputmode="numeric" value="${esc(f.responsavel.cpf_formatado || '')}" required></div>
+      </div>
       <div class="grade-form">
         <div class="campo"><label for="e-rtel">Telefone</label><input id="e-rtel" name="r_telefone" inputmode="tel" value="${esc(f.responsavel.telefone_formatado)}" required></div>
         <div class="campo"><label for="e-remail">E-mail</label><input id="e-remail" name="r_email" type="email" value="${esc(f.responsavel.email || '')}"></div>
       </div>
     </form>`,
-    aoAbrir: (el) => { const t = el.querySelector('#e-rtel'); t.addEventListener('input', () => { t.value = telefoneMascara(t.value); }); },
+    aoAbrir: (el) => {
+      const t = el.querySelector('#e-rtel'); t.addEventListener('input', () => { t.value = telefoneMascara(t.value); });
+      for (const id of ['#e-cpf', '#e-rcpf']) { const c = el.querySelector(id); c.addEventListener('input', () => { c.value = cpfMascara(c.value); }); }
+    },
     acoes: [
       { texto: 'Cancelar', classe: 'btn-sec' },
       {
         texto: 'Salvar alterações',
         aoClicar: async ({ el }) => {
           const d = lerForm(el.querySelector('form'));
-          await api.put(`/alunas/${a.id}`, { nome: d.nome, data_nascimento: d.data_nascimento, turma_id: d.turma_id, observacoes: d.observacoes, responsavel: { nome: d.r_nome, telefone: d.r_telefone, email: d.r_email } });
+          await api.put(`/alunas/${a.id}`, { nome: d.nome, cpf: d.cpf, data_nascimento: d.data_nascimento, turma_id: d.turma_id, observacoes: d.observacoes, responsavel: { nome: d.r_nome, cpf: d.r_cpf, telefone: d.r_telefone, email: d.r_email } });
           toast('Dados salvos.', 'ok');
           aoSalvar();
         },

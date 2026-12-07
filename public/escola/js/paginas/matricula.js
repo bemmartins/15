@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { esc, reais, data, lerForm, modal, telefoneMascara, toast } from '/js/comum.js';
+import { esc, reais, data, lerForm, modal, telefoneMascara, cpfMascara, toast } from '/js/comum.js';
 
 function idadeEm(nasc) {
   if (!nasc) return null;
@@ -18,6 +18,7 @@ export async function render(main) {
       <section class="card">
         <h2 style="margin-bottom:16px">Aluna</h2>
         <div class="campo"><label for="m-nome">Nome completo</label><input id="m-nome" name="nome" autocomplete="off" required></div>
+        <div class="campo"><label for="m-cpf">CPF da aluna <span class="fraco">(opcional)</span></label><input id="m-cpf" name="cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"></div>
         <div class="campo"><label for="m-nasc">Data de nascimento</label><input id="m-nasc" name="data_nascimento" type="date" max="${new Date().toISOString().slice(0, 10)}" required>
           <div class="dica" id="m-idade"></div></div>
         <div class="campo"><label for="m-turma">Turma</label>
@@ -31,6 +32,8 @@ export async function render(main) {
 
       <section class="card">
         <h2 style="margin-bottom:16px">Responsável</h2>
+        <div class="campo"><label for="m-rcpf">CPF do responsável</label><input id="m-rcpf" name="r_cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off" required>
+          <div class="dica">Se o responsável já tem outra filha matriculada, o sistema encontra pelo CPF.</div></div>
         <div class="campo"><label for="m-rtel">Telefone (WhatsApp)</label><input id="m-rtel" name="r_telefone" inputmode="tel" placeholder="(11) 98765-4321" autocomplete="off" required>
           <div class="dica">É com este telefone que o responsável entra no app.</div></div>
         <div id="m-existente" hidden></div>
@@ -45,6 +48,9 @@ export async function render(main) {
 
   const form = main.querySelector('#form-matricula');
   const tel = main.querySelector('#m-rtel');
+  const rcpf = main.querySelector('#m-rcpf');
+  const cpfAluna = main.querySelector('#m-cpf');
+  cpfAluna.addEventListener('input', () => { cpfAluna.value = cpfMascara(cpfAluna.value); });
   const nasc = main.querySelector('#m-nasc');
   const turma = main.querySelector('#m-turma');
   const caixaExistente = main.querySelector('#m-existente');
@@ -66,17 +72,27 @@ export async function render(main) {
   nasc.addEventListener('change', conferirIdade);
   turma.addEventListener('change', conferirIdade);
 
-  tel.addEventListener('input', () => {
-    tel.value = telefoneMascara(tel.value);
+  async function procurarResponsavel() {
     clearTimeout(espera);
     espera = setTimeout(async () => {
-      const digitos = tel.value.replace(/\D/g, '');
-      existente = digitos.length >= 10 ? await api.get(`/responsaveis?telefone=${digitos}`).catch(() => null) : null;
+      const digTel = tel.value.replace(/\D/g, '');
+      const digCpf = rcpf.value.replace(/\D/g, '');
+      existente = digTel.length >= 10 || digCpf.length === 11
+        ? await api.get(`/responsaveis?telefone=${digTel}&cpf=${digCpf}`).catch(() => null) : null;
+      if (existente?.conflito) {
+        caixaExistente.hidden = false;
+        caixaExistente.innerHTML = `<div class="card card-suave" style="margin-bottom:16px"><strong>⚠ Atenção</strong><p>Este telefone já está cadastrado para <strong>${esc(existente.nome)}</strong>, com outro CPF. Confira o telefone e o CPF.</p></div>`;
+        existente = null;
+        dadosResp.hidden = false;
+        return;
+      }
       if (existente) {
+        if (existente.cpf && digCpf.length < 11) rcpf.value = existente.cpf_formatado;
+        if (digTel.length < 10) tel.value = existente.telefone_formatado;
         caixaExistente.hidden = false;
         caixaExistente.innerHTML = `<div class="card card-suave" style="margin-bottom:16px">
           <strong>Responsável já cadastrado 💖</strong>
-          <p>${esc(existente.nome)}${existente.filhas.length ? ` · responsável por ${existente.filhas.map((f) => esc(f.nome.split(' ')[0])).join(', ')}` : ''}</p>
+          <p>${esc(existente.nome)} · ${esc(existente.telefone_formatado)}${existente.filhas.length ? ` · responsável por ${existente.filhas.map((f) => esc(f.nome.split(' ')[0])).join(', ')}` : ''}</p>
           <p class="suave" style="font-size:.85rem;margin-top:4px">A nova aluna será vinculada a este responsável (irmãs) e ele continua usando o mesmo código do app. O desconto de irmãs é aplicado automaticamente.</p></div>`;
         dadosResp.hidden = true;
       } else {
@@ -84,7 +100,11 @@ export async function render(main) {
         dadosResp.hidden = false;
       }
     }, 300);
-  });
+  }
+  tel.addEventListener('input', () => { tel.value = telefoneMascara(tel.value); procurarResponsavel(); });
+  rcpf.addEventListener('input', () => { rcpf.value = cpfMascara(rcpf.value); procurarResponsavel(); });
+
+  form.addEventListener('input', () => { main.querySelector('#m-erro').hidden = true; });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -95,8 +115,10 @@ export async function render(main) {
     botao.disabled = true;
     try {
       const r = await api.post('/matriculas', {
-        aluna: { nome: d.nome, data_nascimento: d.data_nascimento, turma_id: d.turma_id },
-        responsavel: existente ? { nome: existente.nome, telefone: d.r_telefone, email: existente.email || '' } : { nome: d.r_nome, telefone: d.r_telefone, email: d.r_email },
+        aluna: { nome: d.nome, cpf: d.cpf, data_nascimento: d.data_nascimento, turma_id: d.turma_id },
+        responsavel: existente
+          ? { nome: existente.nome, cpf: d.r_cpf, telefone: existente.telefone, email: existente.email || '' }
+          : { nome: d.r_nome, cpf: d.r_cpf, telefone: d.r_telefone, email: d.r_email },
       });
       mostrarResultado(r);
       form.reset();
@@ -117,6 +139,7 @@ function mostrarResultado(r) {
   const nome = r.aluna.split(' ')[0];
   const corpo = `
     <p><strong>${esc(r.aluna)}</strong> foi matriculada em <strong>${esc(r.turma)}</strong>.</p>
+    <p style="margin-top:6px">Nº de matrícula: <strong class="selo selo-rosa" style="font-size:.95rem">${esc(r.numero_matricula)}</strong></p>
     ${r.aviso_idade ? `<p class="suave" style="margin-top:6px">${esc(r.aviso_idade)}</p>` : ''}
     ${r.mensalidade ? `<p class="suave" style="margin-top:6px">Mensalidade de ${esc(r.mensalidade.competencia_nome)}: <strong>${reais(r.mensalidade.valor)}</strong>${r.mensalidade.desconto ? ` (com ${reais(r.mensalidade.desconto)} de desconto de irmãs)` : ''}, vence em ${data(r.mensalidade.vencimento)}.</p>` : ''}
     <hr style="border:none;border-top:1px solid var(--borda);margin:16px 0">

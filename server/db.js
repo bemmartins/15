@@ -169,8 +169,43 @@ function criarTabelas() {
     CREATE INDEX IF NOT EXISTS idx_notif_resp ON notificacoes(responsavel_id);
   `);
 
+  migrar();
+
   const inserir = db.prepare('INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)');
   for (const [chave, valor] of Object.entries(CONFIG_PADRAO)) inserir.run(chave, valor);
+}
+
+// Migrações idempotentes: rodam em bancos antigos sem perder dados.
+function temColuna(tabela, coluna) {
+  return db.prepare(`PRAGMA table_info(${tabela})`).all().some((c) => c.name === coluna);
+}
+
+function migrar() {
+  // dez/2026: CPF (responsável e aluna) e número de matrícula único
+  if (!temColuna('responsaveis', 'cpf')) db.exec('ALTER TABLE responsaveis ADD COLUMN cpf TEXT');
+  if (!temColuna('alunas', 'cpf')) db.exec('ALTER TABLE alunas ADD COLUMN cpf TEXT');
+  if (!temColuna('alunas', 'numero_matricula')) db.exec('ALTER TABLE alunas ADD COLUMN numero_matricula TEXT');
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_responsaveis_cpf ON responsaveis(cpf);
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_alunas_cpf ON alunas(cpf);
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_alunas_matricula ON alunas(numero_matricula);
+  `);
+  numerarMatriculas();
+}
+
+// Alunas sem número recebem um, na ordem da matrícula.
+function numerarMatriculas() {
+  const semNumero = db.prepare('SELECT id, data_matricula FROM alunas WHERE numero_matricula IS NULL ORDER BY data_matricula, id').all();
+  for (const a of semNumero) {
+    db.prepare('UPDATE alunas SET numero_matricula = ? WHERE id = ?').run(proximoNumeroMatricula(a.data_matricula.slice(0, 4)), a.id);
+  }
+}
+
+// Número de matrícula no formato AAAA-NNNN (sequencial por ano).
+function proximoNumeroMatricula(ano) {
+  const ultimo = db.prepare(`SELECT numero_matricula n FROM alunas WHERE numero_matricula LIKE ? ORDER BY numero_matricula DESC LIMIT 1`).get(`${ano}-%`);
+  const seq = ultimo ? Number(ultimo.n.split('-')[1]) + 1 : 1;
+  return `${ano}-${String(seq).padStart(4, '0')}`;
 }
 
 criarTabelas();
@@ -195,4 +230,4 @@ function setConfig(chave, valor) {
     .run(chave, String(valor));
 }
 
-module.exports = { db, getConfig, setConfig, criarTabelas, ARQUIVO_BANCO };
+module.exports = { db, getConfig, setConfig, criarTabelas, proximoNumeroMatricula, numerarMatriculas, ARQUIVO_BANCO };

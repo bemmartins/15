@@ -1,12 +1,12 @@
 // Rotas do sistema da escola (perfil "escola" e, em parte, "professora").
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { db, getConfig, setConfig } = require('../db');
+const { db, getConfig, setConfig, proximoNumeroMatricula } = require('../db');
 const { exigir } = require('../auth');
 const rules = require('../rules');
 const { garantirAcessoTurma, garantirAcessoAluna } = require('../permissoes');
 const {
-  erro, validar, hoje, competenciaAtual, competenciaValida, addDias, idade, formatarTelefone, nomeCompetencia,
+  erro, validar, hoje, competenciaAtual, competenciaValida, addDias, idade, formatarTelefone, formatarCpf, nomeCompetencia,
 } = require('../utils');
 
 const router = express.Router();
@@ -35,6 +35,15 @@ const SQL_TURMAS = `
   FROM turmas t
   LEFT JOIN usuarios u ON u.id = t.professora_id
   LEFT JOIN turmas s ON s.id = t.turma_seguinte_id`;
+
+// CPF é único por pessoa: não se repete entre alunas nem entre responsáveis.
+function garantirCpfLivre(tabela, cpf, excetoId = null) {
+  if (!cpf) return;
+  const aluna = db.prepare('SELECT nome FROM alunas WHERE cpf = ? AND id IS NOT ?').get(cpf, tabela === 'alunas' ? excetoId : null);
+  if (aluna) throw erro(`Este CPF já está cadastrado para a aluna ${aluna.nome}.`);
+  const resp = db.prepare('SELECT nome FROM responsaveis WHERE cpf = ? AND id IS NOT ?').get(cpf, tabela === 'responsaveis' ? excetoId : null);
+  if (resp) throw erro(`Este CPF já está cadastrado para o responsável ${resp.nome}.`);
+}
 
 function mensalidadeComStatus(m) {
   return { ...m, situacao: rules.statusMensalidade(m), competencia_nome: nomeCompetencia(m.competencia) };
@@ -170,10 +179,10 @@ router.get('/alunas', escola, (req, res) => {
   if (req.query.turma_id) { filtros.push('a.turma_id = ?'); params.push(Number(req.query.turma_id)); }
   if (req.query.busca) {
     const b = `%${String(req.query.busca).trim()}%`;
-    const tel = String(req.query.busca).replace(/\D/g, '');
-    filtros.push(`(a.nome LIKE ? OR r.nome LIKE ?${tel.length >= 3 ? ' OR r.telefone LIKE ?' : ''})`);
-    params.push(b, b);
-    if (tel.length >= 3) params.push(`%${tel}%`);
+    const dig = String(req.query.busca).replace(/\D/g, '');
+    filtros.push(`(a.nome LIKE ? OR r.nome LIKE ? OR a.numero_matricula LIKE ?${dig.length >= 3 ? ' OR r.telefone LIKE ? OR r.cpf LIKE ? OR a.cpf LIKE ?' : ''})`);
+    params.push(b, b, b);
+    if (dig.length >= 3) params.push(`%${dig}%`, `%${dig}%`, `%${dig}%`);
   }
   const where = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
   const dataHoje = hoje();
@@ -197,7 +206,7 @@ router.get('/alunas', escola, (req, res) => {
 router.get('/alunas/:id', escola, (req, res) => {
   const aluna = garantirAcessoAluna(req.usuario, Number(req.params.id));
   const turma = aluna.turma_id ? db.prepare(`${SQL_TURMAS} WHERE t.id = ?`).get(aluna.turma_id) : null;
-  const responsavel = db.prepare('SELECT id, nome, telefone, email, criado_em FROM responsaveis WHERE id = ?').get(aluna.responsavel_id);
+  const responsavel = db.prepare('SELECT id, nome, cpf, telefone, email, criado_em FROM responsaveis WHERE id = ?').get(aluna.responsavel_id);
   const irmas = db.prepare(`
     SELECT a.id, a.nome, a.status, t.nome AS turma FROM alunas a LEFT JOIN turmas t ON t.id = a.turma_id
     WHERE a.responsavel_id = ? AND a.id != ? ORDER BY a.nome`).all(aluna.responsavel_id, aluna.id);
@@ -210,9 +219,9 @@ router.get('/alunas/:id', escola, (req, res) => {
     JOIN turmas t ON t.id = av.turma_id LEFT JOIN usuarios u ON u.id = av.professora_id
     WHERE av.aluna_id = ? ORDER BY av.data DESC, av.id DESC`).all(aluna.id);
   res.json({
-    aluna: { ...aluna, idade: idade(aluna.data_nascimento) },
+    aluna: { ...aluna, idade: idade(aluna.data_nascimento), cpf_formatado: formatarCpf(aluna.cpf) },
     turma: turma ? montarTurma(turma) : null,
-    responsavel: { ...responsavel, telefone_formatado: formatarTelefone(responsavel.telefone) },
+    responsavel: { ...responsavel, telefone_formatado: formatarTelefone(responsavel.telefone), cpf_formatado: formatarCpf(responsavel.cpf) },
     irmas,
     frequencia_geral: rules.frequencia(aluna.id),
     frequencia_turma: aluna.turma_id ? rules.frequencia(aluna.id, { turmaId: aluna.turma_id, desde: aluna.data_entrada_turma }) : null,
@@ -231,21 +240,25 @@ router.put('/alunas/:id', escola, (req, res) => {
   if (data_nascimento > hoje()) throw erro('A data de nascimento não pode ser no futuro.');
   const observacoes = validar.texto(req.body.observacoes, 'Observações', { obrigatorio: false, max: 1000 });
   const turma_id = validar.inteiro(req.body.turma_id, 'Turma', { min: 1 });
+  const cpfAluna = validar.cpf(req.body.cpf, 'CPF da aluna', { obrigatorio: false });
+  garantirCpfLivre('alunas', cpfAluna, aluna.id);
 
   db.transaction(() => {
     if (turma_id !== aluna.turma_id) {
       if (aluna.status === 'ativa') rules.garantirVaga(turma_id, aluna.id);
       rules.trocarTurma(aluna.id, turma_id);
     }
-    db.prepare('UPDATE alunas SET nome = ?, data_nascimento = ?, observacoes = ? WHERE id = ?').run(nome, data_nascimento, observacoes || null, aluna.id);
+    db.prepare('UPDATE alunas SET nome = ?, data_nascimento = ?, observacoes = ?, cpf = ? WHERE id = ?').run(nome, data_nascimento, observacoes || null, cpfAluna, aluna.id);
     if (req.body.responsavel) {
       const r = req.body.responsavel;
       const rnome = validar.texto(r.nome, 'Nome do responsável', { max: 120 });
       const rtel = validar.telefone(r.telefone, 'Telefone do responsável');
       const remail = validar.email(r.email, 'E-mail do responsável');
+      const rcpf = validar.cpf(r.cpf, 'CPF do responsável');
+      garantirCpfLivre('responsaveis', rcpf, aluna.responsavel_id);
       const outro = db.prepare('SELECT id FROM responsaveis WHERE telefone = ? AND id != ?').get(rtel, aluna.responsavel_id);
       if (outro) throw erro('Este telefone já pertence a outro responsável cadastrado.');
-      db.prepare('UPDATE responsaveis SET nome = ?, telefone = ?, email = ? WHERE id = ?').run(rnome, rtel, remail, aluna.responsavel_id);
+      db.prepare('UPDATE responsaveis SET nome = ?, cpf = ?, telefone = ?, email = ? WHERE id = ?').run(rnome, rcpf, rtel, remail, aluna.responsavel_id);
     }
   })();
   res.json({ ok: true });
@@ -282,13 +295,22 @@ router.post('/alunas/:id/promover', escola, (req, res) => {
 });
 
 // ------------------------------------------------------------------ Matrícula / responsáveis
+// Procura responsável já cadastrado pelo CPF (preferência) ou pelo telefone.
 router.get('/responsaveis', escola, (req, res) => {
+  const cpf = String(req.query.cpf || '').replace(/\D/g, '');
   const telefone = String(req.query.telefone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
-  if (telefone.length < 10) return res.json(null);
-  const r = db.prepare('SELECT id, nome, telefone, email FROM responsaveis WHERE telefone = ?').get(telefone);
+  let r = null;
+  if (cpf.length === 11) r = db.prepare('SELECT id, nome, cpf, telefone, email FROM responsaveis WHERE cpf = ?').get(cpf);
+  if (!r && telefone.length >= 10) r = db.prepare('SELECT id, nome, cpf, telefone, email FROM responsaveis WHERE telefone = ?').get(telefone);
   if (!r) return res.json(null);
+  // CPF de uma pessoa e telefone de outra: avisa em vez de vincular.
+  if (cpf.length === 11 && r.cpf && r.cpf !== cpf) return res.json({ conflito: true, nome: r.nome });
+  if (telefone.length >= 10 && r.telefone !== telefone) {
+    const donoTel = db.prepare('SELECT nome FROM responsaveis WHERE telefone = ? AND id != ?').get(telefone, r.id);
+    if (donoTel) return res.json({ conflito: true, nome: donoTel.nome });
+  }
   const filhas = db.prepare(`SELECT a.id, a.nome, a.status, t.nome AS turma FROM alunas a LEFT JOIN turmas t ON t.id = a.turma_id WHERE a.responsavel_id = ?`).all(r.id);
-  res.json({ ...r, telefone_formatado: formatarTelefone(r.telefone), filhas });
+  res.json({ ...r, telefone_formatado: formatarTelefone(r.telefone), cpf_formatado: formatarCpf(r.cpf), filhas });
 });
 
 router.post('/responsaveis/:id/novo-codigo', escola, (req, res) => {
@@ -309,6 +331,10 @@ router.post('/matriculas', escola, (req, res) => {
   const rnome = validar.texto(r.nome, 'Nome do responsável', { max: 120 });
   const rtel = validar.telefone(r.telefone, 'Telefone do responsável');
   const remail = validar.email(r.email, 'E-mail do responsável');
+  const rcpf = validar.cpf(r.cpf, 'CPF do responsável');
+  const cpfAluna = validar.cpf(a.cpf, 'CPF da aluna', { obrigatorio: false });
+  if (cpfAluna && cpfAluna === rcpf) throw erro('O CPF da aluna não pode ser igual ao do responsável.');
+  garantirCpfLivre('alunas', cpfAluna);
 
   const turma = rules.garantirVaga(turma_id);
   const idadeAluna = idade(data_nascimento);
@@ -317,24 +343,36 @@ router.post('/matriculas', escola, (req, res) => {
     : null;
 
   const resultado = db.transaction(() => {
-    let responsavel = db.prepare('SELECT * FROM responsaveis WHERE telefone = ?').get(rtel);
+    // O responsável é identificado pelo CPF; o telefone é o login do app.
+    const porCpf = db.prepare('SELECT * FROM responsaveis WHERE cpf = ?').get(rcpf);
+    const porTel = db.prepare('SELECT * FROM responsaveis WHERE telefone = ?').get(rtel);
+    if (porCpf && porTel && porCpf.id !== porTel.id) {
+      throw erro(`Este telefone já pertence a outro responsável (${porTel.nome}). Confira o telefone ou o CPF.`);
+    }
+    if (!porCpf && porTel && porTel.cpf) {
+      throw erro(`Este telefone já está cadastrado para ${porTel.nome}, com outro CPF. Confira os dados.`);
+    }
+    let responsavel = porCpf || porTel;
+    if (!porCpf) garantirCpfLivre('responsaveis', rcpf, responsavel ? responsavel.id : null);
     let codigo = null;
     const existente = !!responsavel;
     if (!responsavel) {
       codigo = rules.gerarCodigoAcesso();
-      const ins = db.prepare('INSERT INTO responsaveis (nome, telefone, email, codigo_hash) VALUES (?, ?, ?, ?)')
-        .run(rnome, rtel, remail, bcrypt.hashSync(codigo, 8));
+      const ins = db.prepare('INSERT INTO responsaveis (nome, cpf, telefone, email, codigo_hash) VALUES (?, ?, ?, ?, ?)')
+        .run(rnome, rcpf, rtel, remail, bcrypt.hashSync(codigo, 8));
       responsavel = { id: ins.lastInsertRowid, nome: rnome, telefone: rtel };
-    } else if (remail && !responsavel.email) {
-      db.prepare('UPDATE responsaveis SET email = ? WHERE id = ?').run(remail, responsavel.id);
+    } else {
+      if (!responsavel.cpf) db.prepare('UPDATE responsaveis SET cpf = ? WHERE id = ?').run(rcpf, responsavel.id);
+      if (remail && !responsavel.email) db.prepare('UPDATE responsaveis SET email = ? WHERE id = ?').run(remail, responsavel.id);
     }
     const dataHoje = hoje();
+    const numero = proximoNumeroMatricula(dataHoje.slice(0, 4));
     const alunaId = db.prepare(`
-      INSERT INTO alunas (nome, data_nascimento, responsavel_id, turma_id, data_matricula, data_entrada_turma)
-      VALUES (?, ?, ?, ?, ?, ?)`).run(nome, data_nascimento, responsavel.id, turma_id, dataHoje, dataHoje).lastInsertRowid;
+      INSERT INTO alunas (nome, data_nascimento, cpf, numero_matricula, responsavel_id, turma_id, data_matricula, data_entrada_turma)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(nome, data_nascimento, cpfAluna, numero, responsavel.id, turma_id, dataHoje, dataHoje).lastInsertRowid;
     db.prepare(`INSERT INTO historico_turmas (aluna_id, turma_id, data_inicio, motivo) VALUES (?, ?, ?, 'matricula')`).run(alunaId, turma_id, dataHoje);
     const irmas = db.prepare(`SELECT nome FROM alunas WHERE responsavel_id = ? AND id != ?`).all(responsavel.id, alunaId).map((x) => x.nome);
-    return { aluna_id: alunaId, responsavel, codigo, existente, irmas };
+    return { aluna_id: alunaId, numero_matricula: numero, responsavel, codigo, existente, irmas };
   })();
 
   rules.gerarMensalidades(competenciaAtual());
@@ -342,9 +380,10 @@ router.post('/matriculas', escola, (req, res) => {
 
   res.status(201).json({
     aluna_id: resultado.aluna_id,
+    numero_matricula: resultado.numero_matricula,
     aluna: nome,
     turma: turma.nome,
-    responsavel: { id: resultado.responsavel.id, nome: resultado.responsavel.nome, telefone: formatarTelefone(rtel) },
+    responsavel: { id: resultado.responsavel.id, nome: resultado.responsavel.nome, telefone: formatarTelefone(resultado.responsavel.telefone) },
     responsavel_existente: resultado.existente,
     irmas: resultado.irmas,
     codigo: resultado.codigo,
