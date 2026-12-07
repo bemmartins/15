@@ -1,0 +1,121 @@
+/* App dos pais (PWA) — pensado primeiro para o celular */
+
+body { background: var(--fundo); }
+
+/* ---------- Login ---------- */
+.tela-login {
+  min-height: 100vh; min-height: 100dvh; padding: calc(32px + env(safe-area-inset-top)) 20px 32px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+  background: linear-gradient(180deg, var(--rosa-claro) 0%, var(--fundo) 55%);
+}
+.login-topo { text-align: center; }
+.login-logo { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; border: 4px solid #fff; box-shadow: var(--sombra-forte); margin-bottom: 12px; }
+.login-topo h1 { font-size: 2.6rem; }
+.login-card { width: min(100%, 400px); }
+.erro-form { background: var(--perigo-fundo); color: var(--perigo); border-radius: var(--raio-p); padding: 10px 14px; font-size: 0.88rem; margin-bottom: 14px; }
+
+/* ---------- Estrutura ---------- */
+.app { min-height: 100vh; min-height: 100dvh; padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+.topo {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: rgba(255, 246, 251, 0.95);
+  border-bottom: 1px solid var(--borda); backdrop-filter: blur(6px);
+}
+.topo-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid var(--rosa-claro); }
+.topo-texto { flex: 1; min-width: 0; }
+.topo-ola { font-family: var(--fonte-titulo); color: var(--pink); font-size: 1.55rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topo-escola { font-size: 0.75rem; color: var(--texto-suave); }
+.btn-icone { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--branco); color: var(--pink-escuro); font-size: 1.2rem; cursor: pointer; box-shadow: var(--sombra); flex: none; }
+.btn-icone.girando { animation: girar 0.8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+.tela { padding: 20px 16px 24px; max-width: 640px; margin: 0 auto; outline: none; }
+.tela > h1 { font-size: 2.1rem; margin-bottom: 4px; }
+.tela > .sub { color: var(--texto-suave); margin-bottom: 18px; font-size: 0.9rem; }
+
+.abas {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--branco); border-top: 1px solid var(--borda); padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 20px rgba(217, 58, 135, 0.06);
+}
+.abas a {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; justify-content: center;
+  text-decoration: none; color: var(--texto-fraco); font-size: 0.72rem; font-weight: 500; border-radius: 14px;
+  transition: color var(--rapido), background-color var(--rapido);
+}
+.abas a.ativa { color: var(--pink); background: var(--rosa-bem-claro); }
+.aba-ico { position: relative; font-size: 1.25rem; line-height: 1; font-weight: 600; }
+.badge { position: absolute; top: -6px; right: -12px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--pink); color: #fff; font-size: 0.68rem; font-weight: 600; display: grid; place-items: center; font-style: normal; }
+
+/* ---------- Cartão da filha ---------- */
+.filha { padding: 0; overflow: hidden; margin-bottom: 16px; }
+.filha-topo { background: linear-gradient(135deg, var(--rosa-claro), #FFEAF5); padding: 18px 18px 14px; display: flex; gap: 14px; align-items: center; }
+.filha-nome { font-family: var(--fonte-titulo); color: var(--pink-escuro); font-size: 1.9rem; line-height: 1.1; }
+.filha-turma { font-size: 0.88rem; color: var(--texto-suave); }
+.filha-corpo { padding: 16px 18px 18px; display: grid; gap: 14px; }
+.linha-info { display: flex; align-items: center; gap: 12px; }
+.linha-info .ico { width: 40px; height: 40px; border-radius: 12px; background: var(--rosa-bem-claro); color: var(--pink); display: grid; place-items: center; flex: none; font-weight: 600; }
+.linha-info .t1 { font-size: 0.78rem; color: var(--texto-suave); }
+.linha-info .t2 { font-weight: 500; }
+.linha-info .dir { margin-left: auto; }
+
+/* Anel de frequência */
+.anel { position: relative; width: 84px; height: 84px; flex: none; }
+.anel svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.anel .trilho { stroke: rgba(255, 255, 255, 0.85); }
+.anel .progresso { stroke: var(--pink); stroke-linecap: round; transition: stroke-dashoffset 600ms ease; }
+.anel.baixa .progresso { stroke: var(--perigo); }
+.anel.media .progresso { stroke: var(--rosa-medio); }
+.anel .rotulo-anel { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; line-height: 1.05; }
+.anel .rotulo-anel b { font-size: 1.05rem; color: var(--texto); }
+.anel .rotulo-anel small { font-size: 0.62rem; display: block; color: var(--texto-suave); }
+.anel.grande { width: 140px; height: 140px; }
+.anel.grande .rotulo-anel b { font-size: 1.7rem; }
+.anel.grande .trilho { stroke: var(--rosa-claro); }
+
+/* ---------- Frequência ---------- */
+.seletor-filhas { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 16px; padding-bottom: 2px; }
+.freq-resumo { display: flex; gap: 20px; align-items: center; }
+.freq-numeros { display: grid; gap: 6px; font-size: 0.92rem; }
+.progresso-turma { margin-top: 4px; }
+.lista { list-style: none; margin: 0; padding: 0; }
+.lista li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--borda); }
+.lista li:last-child { border-bottom: none; }
+.secao { margin-top: 16px; }
+.secao h2 { margin-bottom: 10px; }
+
+/* ---------- Pagamentos ---------- */
+.mensalidade { display: flex; align-items: center; gap: 12px; }
+.mensalidade + .mensalidade { border-top: 1px solid var(--borda); padding-top: 14px; margin-top: 14px; }
+.mensalidade .info { flex: 1; min-width: 0; }
+.mensalidade .valor { font-weight: 600; font-variant-numeric: tabular-nums; }
+.total-pendente { background: var(--pink); color: #fff; border: none; }
+.total-pendente .suave { color: rgba(255, 255, 255, 0.85); }
+.total-pendente .grande { font-size: 1.8rem; font-weight: 600; }
+
+.pix-qr { display: block; width: 220px; height: 220px; margin: 8px auto 12px; border-radius: var(--raio); border: 1px solid var(--borda); }
+.pix-codigo { width: 100%; font-family: ui-monospace, monospace; font-size: 0.72rem; min-height: 80px; word-break: break-all; background: var(--rosa-bem-claro); }
+.demo-aviso { background: var(--alerta-fundo); color: var(--alerta); border-radius: var(--raio-p); padding: 10px 12px; font-size: 0.82rem; margin-bottom: 12px; }
+.sucesso { text-align: center; padding: 12px 0; }
+.sucesso .grande-ico { font-size: 3rem; display: block; }
+
+/* ---------- Avisos ---------- */
+.segmentos { display: grid; grid-template-columns: 1fr 1fr; background: var(--rosa-bem-claro); border-radius: 999px; padding: 4px; margin-bottom: 16px; }
+.segmentos button { min-height: 40px; border: none; border-radius: 999px; background: transparent; font: 500 0.9rem var(--fonte-texto); color: var(--texto-suave); cursor: pointer; }
+.segmentos button[aria-selected="true"] { background: var(--branco); color: var(--pink-escuro); box-shadow: var(--sombra); }
+.aviso { display: flex; gap: 12px; padding: 14px 16px; margin-bottom: 10px; cursor: pointer; text-align: left; width: 100%; font: inherit; color: inherit; }
+.aviso.nao-lida { border-color: var(--rosa-medio); background: #FFFBFD; }
+.aviso .ico { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--rosa-bem-claro); font-size: 1.05rem; }
+.aviso.falta .ico { background: var(--perigo-fundo); }
+.aviso.pagamento .ico { background: var(--ok-fundo); }
+.aviso .corpo { flex: 1; min-width: 0; }
+.aviso .tit { font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.aviso .ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--pink); flex: none; }
+.aviso .msg { font-size: 0.88rem; color: var(--texto-suave); margin-top: 2px; white-space: pre-line; }
+.aviso .quando { font-size: 0.75rem; color: var(--texto-fraco); margin-top: 4px; }
+
+.dica-instalar { font-size: 0.85rem; }
+
+@media (min-width: 700px) {
+  .tela { padding-top: 28px; }
+}

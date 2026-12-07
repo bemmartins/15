@@ -1,0 +1,24 @@
+{
+  "name": "sala-danca-bella",
+  "version": "1.0.0",
+  "description": "Sistema da Sala de Dança Bella: gestão da escola de ballet e app dos pais (PWA)",
+  "main": "server/index.js",
+  "scripts": {
+    "dev": "node --watch server/index.js",
+    "start": "node server/index.js",
+    "seed": "node server/seed.js",
+    "icones": "node scripts/icones.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0",
+    "jimp": "^2.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "qrcode": "^1.5.4"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}

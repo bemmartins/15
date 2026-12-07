@@ -1,0 +1,81 @@
+// Servidor da Sala de Dança Bella.
+const path = require('path');
+const os = require('os');
+const express = require('express');
+require('./db');
+const rules = require('./rules');
+const pagamentos = require('./services/pagamentos');
+const { competenciaAtual } = require('./utils');
+
+const app = express();
+const PORTA = Number(process.env.PORT) || 3000;
+const PUBLIC = path.join(__dirname, '..', 'public');
+
+app.disable('x-powered-by');
+app.use(express.json({ limit: '200kb' }));
+
+// ---------------- API
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/app', require('./routes/app'));
+app.post('/api/webhooks/pagamentos/:provedor', (req, res) => {
+  // O modo demo não aceita chamadas externas: a simulação passa pelo app, com login.
+  if (req.params.provedor === 'demo') return res.status(404).json({ erro: 'Rota não encontrada.' });
+  res.json(pagamentos.processarWebhook(req.params.provedor, req.body, req.headers));
+});
+app.use('/api', require('./routes/escola'));
+app.use('/api', (req, res) => res.status(404).json({ erro: 'Rota não encontrada.' }));
+
+// ---------------- Páginas
+app.use('/assets', express.static(path.join(PUBLIC, 'assets'), { maxAge: '7d' }));
+app.use('/css', express.static(path.join(PUBLIC, 'css')));
+app.use('/js', express.static(path.join(PUBLIC, 'js')));
+app.use('/escola', express.static(path.join(PUBLIC, 'escola')));
+app.use('/app', express.static(path.join(PUBLIC, 'app'), {
+  setHeaders(res, arquivo) {
+    if (arquivo.endsWith('sw.js')) {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Service-Worker-Allowed', '/app/');
+    }
+  },
+}));
+app.get('/', (req, res) => res.sendFile(path.join(PUBLIC, 'index.html')));
+
+// ---------------- Erros (mensagens amigáveis em português)
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err.amigavel) return res.status(err.status || 400).json({ erro: err.message });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ erro: 'Os dados enviados estão em um formato inválido.' });
+  if (String(err.code || '').startsWith('SQLITE_CONSTRAINT')) {
+    return res.status(400).json({ erro: 'Não foi possível salvar: os dados conflitam com um registro existente.' });
+  }
+  console.error(err);
+  res.status(500).json({ erro: 'Ops! Algo deu errado do nosso lado. Tente novamente em instantes.' });
+});
+
+// Gera as mensalidades do mês ao iniciar e confere a cada hora (vira o mês sozinho).
+function gerarMesAtual() {
+  try {
+    const n = rules.gerarMensalidades(competenciaAtual());
+    if (n) console.log(`💰 ${n} mensalidade(s) de ${competenciaAtual()} gerada(s).`);
+  } catch (e) { console.error('Erro ao gerar mensalidades:', e.message); }
+}
+
+function enderecosNaRede() {
+  return Object.values(os.networkInterfaces()).flat()
+    .filter((i) => i && i.family === 'IPv4' && !i.internal)
+    .map((i) => i.address);
+}
+
+if (require.main === module) {
+  gerarMesAtual();
+  setInterval(gerarMesAtual, 60 * 60 * 1000).unref();
+  app.listen(PORTA, '0.0.0.0', () => {
+    console.log('\n🩰 Sala de Dança Bella no ar!\n');
+    console.log(`   Sistema da escola:  http://localhost:${PORTA}/escola`);
+    console.log(`   App dos pais:       http://localhost:${PORTA}/app`);
+    for (const ip of enderecosNaRede()) console.log(`   No celular (Wi-Fi): http://${ip}:${PORTA}/app`);
+    console.log(`   Pagamentos: modo ${pagamentos.PROVEDOR}\n`);
+  });
+}
+
+module.exports = app;
