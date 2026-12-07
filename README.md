@@ -54,6 +54,16 @@ O `npm run dev` reinicia o servidor sozinho quando você altera um arquivo do se
 
 ---
 
+## Testar no celular sem computador (Render, grátis)
+
+1. Crie uma conta em https://render.com, entrando com o GitHub.
+2. Abra https://render.com/deploy?repo=https://github.com/bemmartins/15 e clique em **Deploy Blueprint**. O arquivo `render.yaml` já tem toda a configuração.
+3. Espere uns 3 minutos e abra o endereço que o Render mostrar (algo como `https://sala-danca-bella.onrender.com/app`).
+
+No plano gratuito, o serviço "dorme" depois de 15 minutos sem uso. A primeira abertura depois disso leva uns 50 segundos, e **os dados voltam ao seed** a cada reinício. Serve para testar; para usar de verdade, veja "Deploy com HTTPS" no CLAUDE.md.
+
+---
+
 ## Logins de teste (dados do `npm run seed`)
 
 | Perfil | Onde entrar | Login | Senha / código |

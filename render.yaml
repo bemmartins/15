@@ -1,0 +1,16 @@
+# Publicação no Render (https://render.com) — plano gratuito, para testes.
+# Atenção: no plano gratuito o disco não é permanente. Sempre que o serviço
+# reinicia ou "acorda", o banco volta para os dados de demonstração do seed.
+services:
+  - type: web
+    name: sala-danca-bella
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run seed
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: JWT_SECRET
+        generateValue: true
