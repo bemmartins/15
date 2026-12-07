@@ -50,4 +50,5 @@ Depois de `npm run seed`: escola `admin@bella.com`/`bella123`, professora `luana
 2. **Notificação push:** o `sw.js` já trata `push` e `notificationclick`. Falta gerar chaves VAPID (`web-push`), tabela `push_inscricoes`, botão "Ativar notificações" no app e disparar em `rules.notificar()`.
 3. **Deploy com HTTPS** (requisito para o PWA completo e o push): por exemplo Railway, Render ou uma VPS com Caddy. Disco persistente para `data/bella.db`, `JWT_SECRET` definido, backup diário do banco.
 4. Trocar as turmas de exemplo pelas reais (tela Turmas) e colocar o logo e a fonte verdadeiros.
-5. Ideias: cobrança por WhatsApp das atrasadas, relatórios em PDF, recuperar senha da escola, troca de senha das professoras, migrações de banco.
+5. **Pedido da dona (dez/2026), a fazer:** número de matrícula único para cada aluna e CPF como identificador. Falta confirmar com ela de quem é o CPF (aluna, responsável ou os dois). Proposta: manter o `id` interno como chave primária (o CPF pode mudar ou faltar, e criança pequena muitas vezes não tem CPF), criar `alunas.numero_matricula` (UNIQUE, ex.: 2026-0001) e `cpf` com UNIQUE + validação dos dígitos. Ela vai apresentar o projeto e trazer mais mudanças.
+6. Ideias: cobrança por WhatsApp das atrasadas, relatórios em PDF, recuperar senha da escola, troca de senha das professoras, migrações de banco.
