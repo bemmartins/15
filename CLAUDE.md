@@ -28,6 +28,12 @@ Sistema de uma escola de ballet: gestão da escola (web) e API. A dona continua 
 - Visual delicado: cantos arredondados, muito branco e rosa claro, sombras suaves. Tudo precisa funcionar a partir de 375 px de largura.
 - As variáveis CSS estão em `public/css/tema.css` (compartilhado). Estilos específicos: `public/escola/escola.css` e `public/app/app.css`.
 
+## Sistema privado
+- Sem página pública e sem autocadastro: `/` redireciona para `/escola/` (login). Cabeçalho `X-Robots-Tag: noindex` em tudo e `/robots.txt` com `Disallow: /`. Não crie páginas públicas nem rotas abertas sem a dona pedir.
+- Contas da equipe só pela escola: `Configurações → Equipe` (`/api/usuarios`: criar, redefinir senha, ativar/desativar; não desativa a si mesma nem a última conta escola). Conta desativada perde o acesso na hora (`exigir()` confere `ativo` a cada requisição).
+- Cada um troca a própria senha em "Minha conta" (`PUT /api/auth/senha`). Regra de senha: `validarSenhaNova()` em `routes/auth.js` (8+, letras e números).
+- Produção: **não rodar o seed** (senhas `bella123`). Conta inicial com `npm run criar-admin -- "Nome" email senha` ou pelas variáveis `ADMIN_NOME/ADMIN_EMAIL/ADMIN_SENHA` (só se o banco não tiver contas). Saúde: `GET /api/saude`.
+
 ## Perfis
 1. **escola**: acesso total.
 2. **professora**: Chamada e Evolução (avaliar) só das turmas dela. Não promove, não vê financeiro.
@@ -52,6 +58,6 @@ Depois de `npm run seed`: escola `admin@bella.com`/`bella123`, professora `luana
 1. **Pagamento real com webhook:** escolher Mercado Pago ou Asaas. Implementar `criarCobranca()` e `interpretarWebhook()` do provedor em `services/pagamentos.js` (os TODOs mostram os endpoints), definir `PAGAMENTOS_PROVEDOR` e o token por variável de ambiente, cadastrar o webhook `POST /api/webhooks/pagamentos/{provedor}` e validar a assinatura. Desligar a simulação em produção.
 2. **Notificação push no app das lojas:** Firebase Cloud Messaging (Android) e APNs (iOS) via `@capacitor/push-notifications` no `bella-app-pais`; aqui, tabela de tokens dos aparelhos e envio em `rules.notificar()`.
 3. **Remover `public/app`** quando o app estiver publicado nas lojas.
-4. **Deploy com HTTPS** (requisito para o PWA completo e o push): por exemplo Railway, Render ou uma VPS com Caddy. Disco persistente para `data/bella.db`, `JWT_SECRET` definido, backup diário do banco.
+4. **Deploy com HTTPS** (requisito para o PWA completo e o push): por exemplo Railway, Render ou uma VPS com Caddy. Disco persistente para `data/bella.db`, `JWT_SECRET` definido, backup diário do banco, domínio próprio (Custom Domains + CNAME), sem seed (usar `criar-admin`), `NODE_ENV=production`.
 5. Trocar as turmas de exemplo pelas reais (tela Turmas) e colocar o logo e a fonte verdadeiros.
-6. Ideias: cobrança por WhatsApp das atrasadas, relatórios em PDF, recuperar senha da escola, troca de senha das professoras, migrações de banco.
+6. Ideias: cobrança por WhatsApp das atrasadas, relatórios em PDF, recuperar senha por e-mail.

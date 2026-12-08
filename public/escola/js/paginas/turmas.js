@@ -81,7 +81,7 @@ function formProfessora(aoSalvar) {
       <div class="campo"><label for="p-nome">Nome</label><input id="p-nome" name="nome" required></div>
       <div class="campo"><label for="p-email">E-mail (login)</label><input id="p-email" name="email" type="email" required></div>
       <div class="grade-form">
-        <div class="campo"><label for="p-senha">Senha inicial</label><input id="p-senha" name="senha" type="text" minlength="6" required><div class="dica">Mínimo 6 caracteres</div></div>
+        <div class="campo"><label for="p-senha">Senha inicial</label><input id="p-senha" name="senha" type="text" minlength="8" required><div class="dica">8+ caracteres, letras e números</div></div>
         <div class="campo"><label for="p-tel">Telefone</label><input id="p-tel" name="telefone" inputmode="tel"></div>
       </div>
     </form>`,

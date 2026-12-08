@@ -12,6 +12,16 @@ const PORTA = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, '..', 'public');
 
 app.disable('x-powered-by');
+
+// Sistema privado: buscadores não indexam nada e não há página pública.
+app.use((req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  next();
+});
+app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /\n'));
 app.use(express.json({ limit: '200kb' }));
 
 // CORS: o app dos pais (repositório bella-app-pais) roda no celular com origem própria
@@ -37,6 +47,7 @@ app.use('/api', (req, res, next) => {
 });
 
 // ---------------- API
+app.get('/api/saude', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/app', require('./routes/app'));
 app.post('/api/webhooks/pagamentos/:provedor', (req, res) => {
@@ -60,7 +71,7 @@ app.use('/app', express.static(path.join(PUBLIC, 'app'), {
     }
   },
 }));
-app.get('/', (req, res) => res.sendFile(path.join(PUBLIC, 'index.html')));
+app.get('/', (req, res) => res.redirect('/escola/'));
 
 // ---------------- Erros (mensagens amigáveis em português)
 // eslint-disable-next-line no-unused-vars
@@ -88,7 +99,30 @@ function enderecosNaRede() {
     .map((i) => i.address);
 }
 
+// Produção sem dados de demonstração: se o banco não tem nenhuma conta, cria a da escola
+// a partir de ADMIN_NOME / ADMIN_EMAIL / ADMIN_SENHA (útil em hospedagens sem terminal).
+function contaInicial() {
+  const { db } = require('./db');
+  if (db.prepare('SELECT COUNT(*) n FROM usuarios').get().n) {
+    if (process.env.NODE_ENV === 'production') {
+      const bcrypt = require('bcryptjs');
+      const fracas = db.prepare('SELECT email, senha_hash FROM usuarios WHERE ativo = 1').all()
+        .filter((u) => bcrypt.compareSync('bella123', u.senha_hash));
+      if (fracas.length) console.warn(`⚠ Contas com a senha de teste "bella123": ${fracas.map((u) => u.email).join(', ')}. Troque ou desative antes de usar de verdade.`);
+    }
+    return;
+  }
+  const { ADMIN_NOME, ADMIN_EMAIL, ADMIN_SENHA } = process.env;
+  if (!ADMIN_EMAIL || !ADMIN_SENHA) {
+    console.warn('⚠ Nenhuma conta cadastrada. Rode: npm run criar-admin -- "Nome" email senha');
+    return;
+  }
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'criar-admin.js'), ADMIN_NOME || 'Escola', ADMIN_EMAIL, ADMIN_SENHA], { stdio: 'inherit' });
+  if (r.status) console.warn('⚠ Não foi possível criar a conta inicial com as variáveis ADMIN_*.');
+}
+
 if (require.main === module) {
+  contaInicial();
   gerarMesAtual();
   setInterval(gerarMesAtual, 60 * 60 * 1000).unref();
   app.listen(PORTA, '0.0.0.0', () => {

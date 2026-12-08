@@ -103,13 +103,53 @@ router.get('/professoras', escola, (req, res) => {
 router.post('/professoras', escola, (req, res) => {
   const nome = validar.texto(req.body.nome, 'Nome', { max: 120 });
   const email = validar.email(req.body.email, 'E-mail', { obrigatorio: true });
-  const senha = validar.texto(req.body.senha, 'Senha', { max: 100 });
-  if (senha.length < 6) throw erro('A senha precisa ter pelo menos 6 caracteres.');
+  const senha = validarSenhaNova(req.body.senha);
   const telefone = req.body.telefone ? validar.telefone(req.body.telefone) : null;
   if (db.prepare('SELECT 1 FROM usuarios WHERE email = ?').get(email)) throw erro('Já existe um usuário com este e-mail.');
   const r = db.prepare(`INSERT INTO usuarios (nome, email, senha_hash, perfil, telefone) VALUES (?, ?, ?, 'professora', ?)`)
     .run(nome, email, bcrypt.hashSync(senha, 10), telefone);
   res.status(201).json({ id: r.lastInsertRowid, nome, email });
+});
+
+// ------------------------------------------------------------------ Equipe (contas de acesso)
+const { validarSenhaNova } = require('./auth');
+
+router.get('/usuarios', escola, (req, res) => {
+  res.json(db.prepare(`SELECT id, nome, email, perfil, telefone, ativo FROM usuarios ORDER BY ativo DESC, perfil, nome`).all()
+    .map((u) => ({ ...u, ativo: !!u.ativo, eu: u.id === req.usuario.id })));
+});
+
+router.post('/usuarios', escola, (req, res) => {
+  const nome = validar.texto(req.body.nome, 'Nome', { max: 120 });
+  const email = validar.email(req.body.email, 'E-mail', { obrigatorio: true });
+  const senha = validarSenhaNova(req.body.senha);
+  const perfil = req.body.perfil === 'escola' ? 'escola' : 'professora';
+  const telefone = req.body.telefone ? validar.telefone(req.body.telefone) : null;
+  if (db.prepare('SELECT 1 FROM usuarios WHERE email = ?').get(email)) throw erro('Já existe uma conta com este e-mail.');
+  const r = db.prepare('INSERT INTO usuarios (nome, email, senha_hash, perfil, telefone) VALUES (?, ?, ?, ?, ?)')
+    .run(nome, email, bcrypt.hashSync(senha, 10), perfil, telefone);
+  res.status(201).json({ id: r.lastInsertRowid });
+});
+
+router.put('/usuarios/:id/senha', escola, (req, res) => {
+  const u = db.prepare('SELECT id FROM usuarios WHERE id = ?').get(Number(req.params.id));
+  if (!u) throw erro('Conta não encontrada.', 404);
+  const senha = validarSenhaNova(req.body.senha);
+  db.prepare('UPDATE usuarios SET senha_hash = ? WHERE id = ?').run(bcrypt.hashSync(senha, 10), u.id);
+  res.json({ ok: true });
+});
+
+router.put('/usuarios/:id/ativo', escola, (req, res) => {
+  const u = db.prepare('SELECT * FROM usuarios WHERE id = ?').get(Number(req.params.id));
+  if (!u) throw erro('Conta não encontrada.', 404);
+  const ativo = !!req.body.ativo;
+  if (!ativo && u.id === req.usuario.id) throw erro('Você não pode desativar a sua própria conta.');
+  if (!ativo && u.perfil === 'escola') {
+    const outras = db.prepare(`SELECT COUNT(*) n FROM usuarios WHERE perfil = 'escola' AND ativo = 1 AND id != ?`).get(u.id).n;
+    if (!outras) throw erro('É preciso manter pelo menos uma conta da escola ativa.');
+  }
+  db.prepare('UPDATE usuarios SET ativo = ? WHERE id = ?').run(ativo ? 1 : 0, u.id);
+  res.json({ ok: true });
 });
 
 // ------------------------------------------------------------------ Turmas

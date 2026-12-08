@@ -36,6 +36,15 @@ function exigir(...perfis) {
     } catch {
       return next(erro('Sua sessão expirou. Entre novamente.', 401));
     }
+    // Conta da equipe desativada ou removida perde o acesso na hora, mesmo com token válido.
+    if (req.usuario.perfil !== 'responsavel') {
+      const { db } = require('./db');
+      const u = db.prepare('SELECT ativo FROM usuarios WHERE id = ?').get(req.usuario.id);
+      if (!u || !u.ativo) return next(erro('Seu acesso foi desativado. Fale com a escola.', 401));
+    } else {
+      const { db } = require('./db');
+      if (!db.prepare('SELECT 1 FROM responsaveis WHERE id = ?').get(req.usuario.id)) return next(erro('Sua sessão expirou. Entre novamente.', 401));
+    }
     if (perfis.length && !perfis.includes(req.usuario.perfil)) {
       return next(erro('Você não tem permissão para acessar esta área.', 403));
     }

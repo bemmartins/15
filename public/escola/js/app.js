@@ -12,6 +12,7 @@ const PAGINAS = {
   evolucao: { titulo: 'Evolução de turma', ico: '↑', perfis: ['escola', 'professora'], carregar: () => import('./paginas/evolucao.js') },
   avisos: { titulo: 'Mural de avisos', ico: '✉', perfis: ['escola'], carregar: () => import('./paginas/avisos.js') },
   configuracoes: { titulo: 'Configurações', ico: '⚙', perfis: ['escola'], carregar: () => import('./paginas/configuracoes.js') },
+  conta: { titulo: 'Minha conta', ico: '☺', perfis: ['escola', 'professora'], carregar: () => import('./paginas/conta.js') },
 };
 
 const $ = (s) => document.querySelector(s);

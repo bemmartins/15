@@ -46,4 +46,23 @@ router.post('/responsavel', (req, res) => {
 
 router.get('/eu', exigir(), (req, res) => res.json({ usuario: req.usuario }));
 
+// Escola e professoras trocam a própria senha.
+router.put('/senha', exigir('escola', 'professora'), (req, res) => {
+  const atual = validar.texto(req.body.senha_atual, 'Senha atual', { max: 100 });
+  const nova = validarSenhaNova(req.body.nova_senha);
+  const u = db.prepare('SELECT * FROM usuarios WHERE id = ?').get(req.usuario.id);
+  if (!bcrypt.compareSync(atual, u.senha_hash)) throw erro('A senha atual não confere.');
+  if (atual === nova) throw erro('A nova senha precisa ser diferente da atual.');
+  db.prepare('UPDATE usuarios SET senha_hash = ? WHERE id = ?').run(bcrypt.hashSync(nova, 10), u.id);
+  res.json({ ok: true });
+});
+
+function validarSenhaNova(valor) {
+  const s = validar.texto(valor, 'Nova senha', { max: 100 });
+  if (s.length < 8) throw erro('A senha precisa ter pelo menos 8 caracteres.');
+  if (!/[A-Za-z]/.test(s) || !/\d/.test(s)) throw erro('A senha precisa ter letras e números.');
+  return s;
+}
+router.validarSenhaNova = validarSenhaNova;
+
 module.exports = router;

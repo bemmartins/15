@@ -64,6 +64,32 @@ No plano gratuito, o serviço "dorme" depois de 15 minutos sem uso. A primeira a
 
 ---
 
+## Sistema privado (uso real)
+
+O sistema é fechado: **não tem página pública nem cadastro aberto**. O endereço `/` leva direto ao login, os buscadores (Google etc.) são instruídos a não indexar nada, e só entra quem tem uma conta criada pela escola.
+
+- **Contas da equipe:** em **Configurações → Equipe** a escola cria contas (Escola = acesso total, ou Professora), redefine senhas e **desativa** quem sair. A conta desativada perde o acesso na hora.
+- **Responsáveis:** só entram no app com o telefone + código gerado na matrícula.
+- **Trocar a própria senha:** menu **Minha conta**. Senhas precisam de 8+ caracteres, com letras e números.
+
+### Começar sem os dados de demonstração
+
+Os logins `bella123` abaixo existem **só no seed de teste**. Para usar de verdade, **não rode o seed**; crie a conta da escola:
+
+```bash
+npm run criar-admin -- "Direção Bella" direcao@seudominio.com.br SuaSenhaForte123
+```
+
+(O mesmo comando com um e-mail que já existe redefine a senha: serve para recuperar o acesso.) Em hospedagens sem terminal, defina as variáveis `ADMIN_NOME`, `ADMIN_EMAIL` e `ADMIN_SENHA`: se o banco não tiver nenhuma conta, o servidor cria essa ao iniciar. Com `NODE_ENV=production`, o servidor avisa no log se alguma conta ainda usa a senha de teste.
+
+### Domínio próprio
+
+No Render: serviço → **Settings → Custom Domains → Add**, digite o domínio (ex.: `sistema.salabella.com.br`) e crie no seu registrador (Registro.br, por exemplo) o registro **CNAME** que o Render mostrar. O HTTPS é automático. Depois, troque o endereço da API em `www/js/config.js` do app dos pais.
+
+> Para uso real no Render é preciso um plano pago com **disco persistente** (o grátis apaga o banco a cada reinício) e tirar o `npm run seed` do `buildCommand` do `render.yaml`.
+
+---
+
 ## Logins de teste (dados do `npm run seed`)
 
 | Perfil | Onde entrar | Login | Senha / código |
@@ -111,9 +137,10 @@ Os outros responsáveis do seed têm códigos aleatórios. Para entrar com um de
 | `npm run dev` | Roda o servidor e reinicia quando o código muda |
 | `npm start` | Roda o servidor (sem reiniciar sozinho) |
 | `npm run seed` | Apaga e recria o banco com dados de demonstração |
+| `npm run criar-admin -- "Nome" email senha` | Cria a conta da escola (ou redefine a senha dela) |
 | `npm run icones` | Move o `logo.jpg` da raiz e gera os ícones do PWA |
 
-Variáveis de ambiente (opcionais): `PORT` (padrão 3000), `CORS_ORIGENS` (origens extras liberadas para a API, separadas por vírgula), `JWT_SECRET` (se não tiver, um segredo é gerado em `data/.jwt-secret`), `DB_FILE` (padrão `data/bella.db`) e `PAGAMENTOS_PROVEDOR` (padrão `demo`).
+Variáveis de ambiente (opcionais): `PORT` (padrão 3000), `CORS_ORIGENS` (origens extras liberadas para a API, separadas por vírgula), `JWT_SECRET` (se não tiver, um segredo é gerado em `data/.jwt-secret`), `DB_FILE` (padrão `data/bella.db`), `PAGAMENTOS_PROVEDOR` (padrão `demo`), `NODE_ENV=production` e `ADMIN_NOME`/`ADMIN_EMAIL`/`ADMIN_SENHA` (conta inicial num banco vazio).
 
 ## Estrutura
 
@@ -130,12 +157,12 @@ server/
   services/
     pagamentos.js     camada de pagamento (Pix demo; pronta para Mercado Pago / Asaas)
 public/
-  index.html          página de entrada
   css/tema.css        cores, fontes e componentes compartilhados
   js/comum.js         API, formatação, modais e avisos compartilhados
   escola/             sistema da escola
   app/                app dos pais (PWA: manifest.json, sw.js)
   assets/             logo, ícones e fontes
 scripts/icones.js     gerador de ícones
+scripts/criar-admin.js  cria a conta da escola em produção
 data/                 banco SQLite (não vai para o git)
 ```
