@@ -3,7 +3,7 @@
 Sistema completo da escola de ballet **Sala de Dança Bella**:
 
 - **Sistema da escola** (`/escola`): visão geral, alunas, matrícula, turmas, chamada, financeiro, evolução de turma, mural de avisos e configurações.
-- **App dos pais** (`/app`): PWA instalável no celular, com frequência, evolução, mensalidades (Pix) e avisos.
+- **App dos pais**: aplicativo separado para Google Play e App Store, no repositório [`bemmartins/bella-app-pais`](https://github.com/bemmartins/bella-app-pais). Enquanto ele não está nas lojas, uma versão web fica disponível em `/app` para testes.
 - **API REST** (`/api`) em Node.js + Express com banco SQLite.
 
 Tudo em JavaScript, interface em português, valores em R$ e datas em dd/mm/aaaa.
@@ -113,7 +113,7 @@ Os outros responsáveis do seed têm códigos aleatórios. Para entrar com um de
 | `npm run seed` | Apaga e recria o banco com dados de demonstração |
 | `npm run icones` | Move o `logo.jpg` da raiz e gera os ícones do PWA |
 
-Variáveis de ambiente (opcionais): `PORT` (padrão 3000), `JWT_SECRET` (se não tiver, um segredo é gerado em `data/.jwt-secret`), `DB_FILE` (padrão `data/bella.db`) e `PAGAMENTOS_PROVEDOR` (padrão `demo`).
+Variáveis de ambiente (opcionais): `PORT` (padrão 3000), `CORS_ORIGENS` (origens extras liberadas para a API, separadas por vírgula), `JWT_SECRET` (se não tiver, um segredo é gerado em `data/.jwt-secret`), `DB_FILE` (padrão `data/bella.db`) e `PAGAMENTOS_PROVEDOR` (padrão `demo`).
 
 ## Estrutura
 

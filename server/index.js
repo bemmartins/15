@@ -14,6 +14,28 @@ const PUBLIC = path.join(__dirname, '..', 'public');
 app.disable('x-powered-by');
 app.use(express.json({ limit: '200kb' }));
 
+// CORS: o app dos pais (repositório bella-app-pais) roda no celular com origem própria
+// e chama esta API. Origens extras podem ser liberadas em CORS_ORIGENS (separadas por vírgula).
+const ORIGENS_APP = new Set([
+  'capacitor://localhost', // iOS
+  'https://localhost', // Android
+  'http://localhost',
+  ...String(process.env.CORS_ORIGENS || '').split(',').map((o) => o.trim()).filter(Boolean),
+]);
+app.use('/api', (req, res, next) => {
+  const origem = req.headers.origin;
+  const permitida = origem && (ORIGENS_APP.has(origem) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origem));
+  if (permitida) {
+    res.setHeader('Access-Control-Allow-Origin', origem);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Max-Age', '86400');
+  }
+  if (req.method === 'OPTIONS') return res.sendStatus(permitida ? 204 : 403);
+  next();
+});
+
 // ---------------- API
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/app', require('./routes/app'));

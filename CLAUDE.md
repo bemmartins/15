@@ -1,6 +1,8 @@
 # Sala de Dança Bella: contexto do projeto
 
-Sistema de uma escola de ballet: gestão da escola (web), app dos pais (PWA) e API. A dona continua o projeto com o Claude em várias sessões; leia isto antes de mudar algo.
+Sistema de uma escola de ballet: gestão da escola (web) e API. A dona continua o projeto com o Claude em várias sessões; leia isto antes de mudar algo.
+
+**O app dos pais é um produto separado**, no repositório `bemmartins/bella-app-pais` (Capacitor, para Google Play e App Store). Ele consome a API deste servidor (`/api/auth/responsavel` e `/api/app/*`). O servidor libera CORS para as origens do app (`capacitor://localhost`, `https://localhost`, `http://localhost:*`, mais `CORS_ORIGENS`). A versão web em `public/app` (`/app`) é **temporária**, só até o app estar nas lojas: mudanças de tela do app vão no outro repositório. Ao mexer na API `/api/app/*`, mantenha compatibilidade com o app publicado.
 
 ## Stack
 - Node.js 20+ e Express 5, banco SQLite com `better-sqlite3` (síncrono). Arquivo em `data/bella.db`.
@@ -48,7 +50,8 @@ Depois de `npm run seed`: escola `admin@bella.com`/`bella123`, professora `luana
 
 ## Próximos passos
 1. **Pagamento real com webhook:** escolher Mercado Pago ou Asaas. Implementar `criarCobranca()` e `interpretarWebhook()` do provedor em `services/pagamentos.js` (os TODOs mostram os endpoints), definir `PAGAMENTOS_PROVEDOR` e o token por variável de ambiente, cadastrar o webhook `POST /api/webhooks/pagamentos/{provedor}` e validar a assinatura. Desligar a simulação em produção.
-2. **Notificação push:** o `sw.js` já trata `push` e `notificationclick`. Falta gerar chaves VAPID (`web-push`), tabela `push_inscricoes`, botão "Ativar notificações" no app e disparar em `rules.notificar()`.
-3. **Deploy com HTTPS** (requisito para o PWA completo e o push): por exemplo Railway, Render ou uma VPS com Caddy. Disco persistente para `data/bella.db`, `JWT_SECRET` definido, backup diário do banco.
-4. Trocar as turmas de exemplo pelas reais (tela Turmas) e colocar o logo e a fonte verdadeiros.
-5. Ideias: cobrança por WhatsApp das atrasadas, relatórios em PDF, recuperar senha da escola, troca de senha das professoras, migrações de banco.
+2. **Notificação push no app das lojas:** Firebase Cloud Messaging (Android) e APNs (iOS) via `@capacitor/push-notifications` no `bella-app-pais`; aqui, tabela de tokens dos aparelhos e envio em `rules.notificar()`.
+3. **Remover `public/app`** quando o app estiver publicado nas lojas.
+4. **Deploy com HTTPS** (requisito para o PWA completo e o push): por exemplo Railway, Render ou uma VPS com Caddy. Disco persistente para `data/bella.db`, `JWT_SECRET` definido, backup diário do banco.
+5. Trocar as turmas de exemplo pelas reais (tela Turmas) e colocar o logo e a fonte verdadeiros.
+6. Ideias: cobrança por WhatsApp das atrasadas, relatórios em PDF, recuperar senha da escola, troca de senha das professoras, migrações de banco.
